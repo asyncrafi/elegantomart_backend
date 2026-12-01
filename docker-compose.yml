@@ -1,0 +1,52 @@
+services:
+  web:
+    build: .
+    container_name: settle_backend
+    ports:
+      - "${WEB_PORT:-8001}:8000"
+    volumes:
+      - .:/app
+      - static_volume:/app/staticfiles
+      - media_volume:/app/media
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    command: python manage.py runserver 0.0.0.0:8000
+
+  db:
+    image: postgres:16-alpine
+    container_name: settle_db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-settle}
+      POSTGRES_USER: ${POSTGRES_USER:-settle}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-settle}
+    ports:
+      - "${DB_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-settle} -d ${POSTGRES_DB:-settle}"]
+      interval: 3s
+      timeout: 5s
+      retries: 5
+
+  dashboard:
+    build: ../settle_dashboard
+    container_name: settle_dashboard
+    ports:
+      - "${DASHBOARD_PORT:-3000}:3000"
+    environment:
+      - NODE_ENV=production
+      - INTERNAL_BACKEND_URL=http://web:8000
+    depends_on:
+      - web
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  static_volume:
+  media_volume:
