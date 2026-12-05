@@ -13,7 +13,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "rest_framework",
     "apps.core", "apps.accounts", "apps.content", "apps.layout", "apps.places", "apps.partners",
-    "apps.pathways", "apps.households", "apps.planner", "apps.ops", "apps.api",
+    "apps.pathways", "apps.households", "apps.planner", "apps.ops", "apps.api", "apps.mart",
 ]
 AUTH_USER_MODEL = "accounts.User"
 
@@ -35,7 +35,7 @@ TEMPLATES = [{
 }]
 WSGI_APPLICATION = "config.wsgi.application"
 
-if os.environ.get("DB_ENGINE", "postgres") == "postgres":
+if os.environ.get("DB_ENGINE", "sqlite3") == "postgres":
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
@@ -65,6 +65,9 @@ CORS_ALLOW_CREDENTIALS = True
 CSRF_TRUSTED_ORIGINS = ["https://*.trycloudflare.com", "http://localhost:3000", "http://127.0.0.1:3000"]
 
 REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "apps.mart.auth.BearerTokenAuthentication",
+    ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 100,

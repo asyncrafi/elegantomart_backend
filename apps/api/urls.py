@@ -1,7 +1,9 @@
-from django.urls import path
+from django.urls import include, path
 from . import views
 
 urlpatterns = [
+    # ElegantoMart API endpoints
+    path("", include("apps.mart.urls")),
     # Public endpoints (mobile app)
     path("journey/", views.journey, name="api_journey"),
     path("tasks/<slug:key>/", views.task_detail, name="api_task_detail"),
