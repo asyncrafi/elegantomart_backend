@@ -112,6 +112,56 @@ def auth_login(request):
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+def auth_signup_request(request):
+    email = (request.data.get("email") or "").strip()
+    if not email:
+        return err("Email is required.")
+    if User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).exists():
+        return err("An account with this email already exists.", status.HTTP_409_CONFLICT)
+    return ok({"email": email, "otpSent": True}, message="Verification OTP sent")
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def auth_verify_signup_otp(request):
+    otp_clean = str(request.data.get("otp") or "").strip()
+    if otp_clean != "000000":
+        return err("Invalid OTP. Please enter 000000.", status.HTTP_400_BAD_REQUEST)
+
+    email = (request.data.get("email") or "").strip()
+    full_name = (request.data.get("fullName") or request.data.get("full_name") or "New User").strip()
+    phone = (request.data.get("phone") or "").strip()
+    password = request.data.get("password") or "password123"
+    role = request.data.get("role") or UserRole.AGENT
+
+    if not email:
+        return err("Email is required.")
+    if User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).exists():
+        return err("An account with this email already exists.", status.HTTP_409_CONFLICT)
+
+    user = User.objects.create_user(
+        username=email,
+        email=email,
+        password=password,
+        first_name=full_name.split()[0] if full_name else "User",
+    )
+    UserProfile.objects.create(
+        user=user,
+        full_name=full_name,
+        phone=phone or "+234 800 000 0000",
+        role=role,
+        avatar=None,
+    )
+    token = MartToken.issue_for_user(user)
+    return ok(
+        {"accessToken": token.key, "user": serialize_user(user)},
+        message="OTP verified and account created",
+        http_status=status.HTTP_201_CREATED,
+    )
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
 def auth_register(request):
     email = (request.data.get("email") or "").strip()
     full_name = (request.data.get("fullName") or request.data.get("full_name") or "New User").strip()
@@ -131,7 +181,7 @@ def auth_register(request):
         full_name=full_name,
         phone=phone or "+234 800 000 0000",
         role=role,
-        avatar="assets/images/avatar_sarah.png",
+        avatar=None,
     )
     token = MartToken.issue_for_user(user)
     return ok(
@@ -171,8 +221,17 @@ def auth_verify_pin(request):
 
 
 @api_view(["POST"])
+@permission_classes([AllowAny])
 def auth_set_pin(request):
-    user = _active_user(request)
+    email = (request.data.get("email") or "").strip()
+    user = None
+    if email:
+        user = User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).first()
+        if not user:
+            prof = UserProfile.objects.filter(phone=email).select_related("user").first()
+            user = prof.user if prof else None
+    if not user:
+        user = _active_user(request)
     if not user:
         return err("User not found.", status.HTTP_404_NOT_FOUND)
     pin = str(request.data.get("pin") or "").strip()
@@ -181,7 +240,8 @@ def auth_set_pin(request):
     profile, _ = UserProfile.objects.get_or_create(user=user)
     profile.pin_code = pin
     profile.save(update_fields=["pin_code"])
-    return ok({"pinSet": True}, message="PIN updated successfully")
+    token = MartToken.issue_for_user(user)
+    return ok({"pinSet": True, "accessToken": token.key, "user": serialize_user(user)}, message="PIN updated successfully")
 
 
 @api_view(["GET"])
@@ -193,9 +253,13 @@ def auth_forget_password(request, email):
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def auth_verify_otp(request, email, otp):
-    if str(otp).strip() != "000000":
-        return err("Invalid OTP. Please use 000000.", status.HTTP_400_BAD_REQUEST)
-    user = User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).first() or User.objects.first()
+    otp_clean = str(otp).strip()
+    if otp_clean != "000000":
+        return err("Invalid OTP. Please enter 000000.", status.HTTP_400_BAD_REQUEST)
+    user = User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).first()
+    if not user:
+        prof = UserProfile.objects.filter(phone=email).select_related("user").first()
+        user = prof.user if prof else User.objects.first()
     if not user:
         return err("User not found.", status.HTTP_404_NOT_FOUND)
     token = MartToken.issue_for_user(user)
@@ -734,7 +798,7 @@ def admin_users_api(request):
         phone=phone,
         role=role,
         territory=request.data.get("territory") or "Kano",
-        avatar="assets/images/avatar_sarah.png",
+        avatar=None,
     )
     return ok(serialize_user(user), message="User created", http_status=status.HTTP_201_CREATED)
 

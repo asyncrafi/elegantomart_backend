@@ -4,6 +4,8 @@ from . import views
 urlpatterns = [
     # Auth & Profile (matches Flutter Endpoints)
     path("auth/login", views.auth_login, name="mart_auth_login"),
+    path("auth/signup-request", views.auth_signup_request, name="mart_auth_signup_request"),
+    path("auth/verify-signup-otp", views.auth_verify_signup_otp, name="mart_auth_verify_signup_otp"),
     path("users/registration", views.auth_register, name="mart_auth_register"),
     path("auth/verify-pin", views.auth_verify_pin, name="mart_verify_pin"),
     path("auth/set-pin", views.auth_set_pin, name="mart_set_pin"),
