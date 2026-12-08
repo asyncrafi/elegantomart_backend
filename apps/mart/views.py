@@ -187,12 +187,14 @@ def auth_set_pin(request):
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def auth_forget_password(request, email):
-    return ok({"email": email, "otp": "1234"}, message="OTP sent to your email")
+    return ok({"email": email, "otp": "000000"}, message="OTP sent to your email")
 
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def auth_verify_otp(request, email, otp):
+    if str(otp).strip() != "000000":
+        return err("Invalid OTP. Please use 000000.", status.HTTP_400_BAD_REQUEST)
     user = User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).first() or User.objects.first()
     if not user:
         return err("User not found.", status.HTTP_404_NOT_FOUND)
